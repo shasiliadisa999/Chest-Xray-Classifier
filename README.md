@@ -5,6 +5,9 @@ A ResNet model which detects whether or not someone has pneumonia from an X-ray 
 https://www.kaggle.com/datasets/paultimothymooney/chest-xray-pneumonia
 5,863 images
 
+# Weights
+https://www.kaggle.com/datasets/shasiliadisa/my-weights
+
 # Final results
 ![Confusion matrix of validation data](images/final_validation_plot.png)
  VALIDATION
@@ -34,7 +37,7 @@ weighted avg       0.87      0.84      0.83       624
 Normal recall is around 0.59-0.62 across test runs.
 
 # Key Findings
-Model adapts well to unseen images from validation, scoring 96% on the normal class, but drops to around 60% on the test set. Found there to be strong evidence that there is no patient leakage or overfitting, and evidence points to test images differing from training and validation images, as the model generalises well to new patients from the exact same source.
+Model adapts well to unseen images from validation, scoring 96% on the normal class, but drops to around 60% on the test set. There is slight overfitting (100% on training vs 96% normal recall on validation), but too little to explain the drop to 60%. There was also patient leakage, where patients repeated across data splits, but fixing this had no real effect on scores. Therefore, these findings point to test images differing from training and validation images, as the model generalises well to new patients from the exact same source.
 
 
 # Investigation
@@ -95,11 +98,11 @@ If validation results are poor and test results are poor -> the problem is overf
 If validation is good and test results are poor -> the problem is that the test images are different to the training and validation images.
 
 
-Down below you can see there are repeats of patients 1000,1003,1004,1005,1010. This means that there is most likely data leakage, as there are probably images of the same patients across the training and validation splits. This could be the reason recall is high during validation but not so high for testing, as the model can just remember what the last image from the same patient looked like, and conclude it is the same class without actually inspecting the features. So, I need to implement a patient-level split ensuring the same patient's x-rays are on one split and not in both.
+Down below you can see there are repeats of patients 1000,1003,1004,1005,1010. This means that there is most likely data leakage, as there are probably images of the same patients across the training and validation splits. This could be the reason recall is high during validation, as the model can just remember what the last image from the same patient looked like, and conclude it is the same class without actually inspecting the features. So, I need to implement a patient-level split ensuring the same patient's x-rays are on one split and not in both.
 
 ![xrays](images/training_data_xrays.png)
 
-Here is another image showing part of the imgs attribute of the ImageFolder object total_train_ds, showing each image's file path and what class it is in, and containing sequences of 4-digit numbers. From inference, the first 4-digit sequence appears to be a different number assigned to each image, a patient ID number if you will. Then the path is typically followed by 0001 for images, where some are then followed by 0002 (still not quite sure what that means), and the unique number is preceded by the letters 'IM'. The main point of analysing this attribute is to inspect this unique number. If we can find two images with the same number, we can make sure that the two images are kept in the same split and not mixed into both. Now, some of the images have the same patient ID, but one is marked 'IM' and the other 'NORMAL2'. Although I'm not sure what this discrepancy means, I will still put those images in the same split as that is much better than putting them into different splits.
+Here is another image showing part of the imgs attribute of the ImageFolder object total_train_ds, showing each image's file path and what class it is in, and containing sequences of 4-digit numbers. From inference, the first 4-digit sequence appears to be a different number assigned to each patient, a patient ID number if you will. Then the path is typically followed by 0001 for images, where some are then followed by 0002 (still not quite sure what that means), and the unique number is preceded by the letters 'IM'. The main point of analysing this attribute is to inspect this unique number. If we can find two images with the same number, we can make sure that the two images are kept in the same split and not mixed into both. Now, some of the images have the same patient ID, but one is marked 'IM' and the other 'NORMAL2'. Although I'm not sure what this discrepancy means, I will still put those images in the same split as that is much better than putting them into different splits.
 
 
 ![filenames](images/Screenshot_2026-11-15_191422.png)
@@ -110,20 +113,25 @@ This time, I expect the normal recall for validation to decrease, as it would me
 
 After running, validation normal recall is still 0.96-0.98, meaning that the patient leakage across splits didn't actually affect scores.
 
-Therefore, I can confidently conclude that there are differences between the training and test images.
+Therefore, I can conclude that there are differences between the training and test images.
 
 # Grad-CAM
 
-For correctly predicted normals, the model looks outside the lungs in the bottom corners, neck and top left corner for 3 of 5 images. But if a doctor looked at the x-rays they would not look in the corners or the neck of the patient, suggesting that the model is using shortcut learning. For pneumonia predicted correctly or incorrectly, it looks inside the lungs, where its looking in the patient's right lung mostly in the image for correctly predicted pneumonias. The model for misclassified normals looks in the upper region of the lungs around the heart. However, as there are only 5 images per group, there isn't enough images to ensure the pattern is consistent throughout all images.
+For correctly predicted normals, the model looks outside the lungs in the bottom corners, neck and top left corner for 3 of 5 images. But if a doctor looked at the x-rays they would not look in the corners or the neck of the patient, suggesting that the model is using shortcut learning. For pneumonia predicted correctly or incorrectly, it looks inside the lungs, where it's looking mostly in the patient's right lung in the image for correctly predicted pneumonias. The model for misclassified normals looks in the upper region of the lungs around the heart. However, as there are only 5 images per group, there aren't enough images to ensure the pattern is consistent throughout all images.
 
 
 # Limitations
 
 Final results are from a single run and will slightly change after running again due to GPU non-determinism, even after setting a random seed.
 
+Some files for the normal class start with 'IM-' and others with 'NORMAL2-IM-', with no explanation given as to why, so I just treated image paths with the same number trailing after it as the same patient.
+
+Only 5 heatmaps per group, so I cannot be absolutely sure the patterns discovered hold throughout all images.
+
 # Next Steps
 Add cross-dataset generalisation
 
-How to run -> Open pneumoniaV2.ipynb as a Kaggle notebook, uploading from GitHub, then attach the corresponding dataset and run all cells.
+How to run -> Open pneumoniaV2.ipynb as a Kaggle notebook, uploading from GitHub, then attach both datasets (the X-rays and the weights) and run all cells.
+
 
 
