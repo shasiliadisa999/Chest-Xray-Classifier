@@ -143,7 +143,7 @@ Only 5 heatmaps per group, so I cannot be absolutely sure the patterns discovere
 # Next Steps
 Add cross-dataset generalisation
 
-How to run -> Open pneumoniaV2.ipynb as a Kaggle notebook, uploading from GitHub, then attach both datasets (the X-rays and the weights) and run all cells.
+How to run -> Open Chest_Xray_Pneumonia_Classifier.ipynb as a Kaggle notebook, uploading from GitHub, then attach both datasets (the X-rays and the weights) and run all cells.
 
 
 
