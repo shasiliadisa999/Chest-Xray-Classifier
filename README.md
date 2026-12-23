@@ -1,5 +1,5 @@
 # Chest Xray Classifier
-NN resnet model which detects whether or not someone has pneumonia from an Xray of their chest, where I investigated why the model was misclassifying so many normal class x-ray images as pneumonia x-rays, causing low normal recall score.
+A ResNet model which detects whether or not someone has pneumonia from an X-ray of their chest, where I investigated why the model was misclassifying so many normal class x-ray images as pneumonia x-rays, causing a low normal recall score.
 
 # Dataset -> Chest X-Ray Images (Pneumonia), link on line below
 https://www.kaggle.com/datasets/paultimothymooney/chest-xray-pneumonia
@@ -34,7 +34,7 @@ weighted avg       0.87      0.84      0.83       624
 Normal recall is around 0.59-0.62 across test runs.
 
 # Key Findings
-Model adapts well to unseen images from validation, scoring 96% on the normal class, but drops to around 60% on the test set. Found there to be strong evidence that there is no patient leakage or overfitting, and evidence points to test images differing from training and validation images, as model generalises well to new patients from the exact same source.
+Model adapts well to unseen images from validation, scoring 96% on the normal class, but drops to around 60% on the test set. Found there to be strong evidence that there is no patient leakage or overfitting, and evidence points to test images differing from training and validation images, as the model generalises well to new patients from the exact same source.
 
 
 # Investigation
@@ -49,7 +49,7 @@ Results:              precision    recall  f1-score   support
    macro avg          0.87      0.78      0.80       624
 weighted avg          0.85      0.83      0.82       624
 ```
-From these scores, we can see that the normal class has a recall score of 59% whereas the pneumonia class has a score of 97%, indicating to me that the dataset could be imbalanced. To test this, I am going to calculate the imbalance and weights for the 2 classes. Then I will pass these weight values in a tensor where it will be passed into the cross entropy function to penalize the corresponding loss accordingly, rather than treating those two losses the same. Here are the results after including weights:
+From these scores, we can see that the normal class has a recall score of 59% whereas the pneumonia class has a score of 97%, suggesting to me that the dataset could be imbalanced. To test this, I am going to calculate the imbalance and weights for the 2 classes. Then I will pass these weight values in a tensor where it will be passed into the cross entropy function to penalize the corresponding loss accordingly, rather than treating those two losses the same. Here are the results after including weights:
 ```
 Results:               precision    recall  f1-score   support
 
@@ -62,9 +62,9 @@ Results:               precision    recall  f1-score   support
  ```
 From this, we can observe that these results are actually very similar to the results of the classification report with no weights included, meaning that this did not solve the problem and the data being imbalanced is not the problem.
 
-One thing the recall problem could be is the ResNet hidden layers being frozen. As the ResNet model was trained with millions of random images in various categories, however because of this, the features of different X-ray images may not be picked up effectively in the last layers of the model, especially the output layer.
+One thing the recall problem could be is the ResNet hidden layers being frozen. The ResNet model was trained with millions of random images in various categories, and because of this, the features of different X-ray images may not be picked up effectively in the last layers of the model, especially the output layer.
 
-The fix - I am going to unfreeze the backbone layers to make sure the layers are actually learning the different features from the X-rays. However, before doing this I need to make sure the layers are still frozen whilst intitalising the output head and its parameters, to ensure that it wont pass noise into the backbone and compute wild gradients. For the output layer, I will only run this for 3 epochs as its just a single layer, and 5 epochs for the backbone to prevent overfitting.
+The fix - I am going to unfreeze the backbone layers to make sure the layers are actually learning the different features from the X-rays. However, before doing this I need to make sure the layers are still frozen whilst initialising the output head and its parameters, to ensure that it won't pass noise into the backbone and compute wild gradients. For the output layer, I will only run this for 3 epochs as it's just a single layer, and 5 epochs for the backbone to prevent overfitting.
 ```
 Results:               precision    recall  f1-score   support
 
@@ -77,49 +77,53 @@ weighted avg           0.88        0.85      0.84       624
 ```
 
 
-From these results, I can see that there is improvement overall, as the precision for normal class and recall for pneumonia is almost perfect. The normal recall still isn't good enough however it is moving in the right direction with a 0.03 increase. Overall, we can see the model is biased towards pneumonia.
+From these results, I can see that there is improvement overall, as the precision for the normal class and recall for pneumonia are almost perfect. The normal recall still isn't good enough; however, it is moving in the right direction with a 0.03 increase. Overall, we can see the model is biased towards pneumonia.
 
 
-Update- the small increase in normal recall was because I didn't set a random seed, recall for the normal class is 60%.
+Update - the small increase in normal recall was because I didn't set a random seed; recall for the normal class is 60%.
 In the context of a medical screening tool, this is the better trade-off compared to the pneumonia recall being 60%, as that would mean that 40% of patients suffering with pneumonia would be told that their chest x-rays are normal, leading to worsening health complications.
 
-Initially I believed one of the issues could've been a class imbalance with the data, however this can not be the case as recall is computed within a single class, different to precision which is calculated across the two classes, so the proportion of images is not the problem.
+Initially I believed one of the issues could've been a class imbalance with the data, however this cannot be the case as recall is computed within a single class, unlike precision, which is calculated across the two classes, so the proportion of images is not the problem.
 
 
-So I think the problem points to one of two problems: There is overfitting and the model is training the pneumonia x ray images too closely (due to the accuracy being 85% and average loss being low), or there is a difference between the training images vs the test images. These issues are not mutually exclusive.
+So I think the issue points to one of two problems: there is overfitting and the model is fitting the pneumonia X-ray images too closely (due to the accuracy being 85% and average loss being low), or there is a difference between the training images vs the test images. These issues are not mutually exclusive.
 
-One fix now I will make is actually splitting the training data between training data and validation data in a 85/15 split.
-After that I can then propose an experiment from the results of validation and testing to identify the problem:
+One fix I will now make is actually splitting the training data between training data and validation data in an 85/15 split.
+After that, I can then propose an experiment from the results of validation and testing to identify the problem:
 
-If Validation results are poor and test results are poor -> the problem is overfitting.
-If Validation is good and test results are poor -> problem is the test images are different to the training and validation
+If validation results are poor and test results are poor -> the problem is overfitting.
+If validation is good and test results are poor -> the problem is that the test images are different to the training and validation images.
 
 
-Down below you can see there are repeats of patients 1000,1003,1004,1005,1010. This means that there is most likely a data leakage, as there is probably the same copies across the training and validation splits. This could be the reason recall is high during validation but not so high for testing, as the model can just remember what the last image from the same patient looked like, and conclude it is the same class without actually inspecting the features. So, I need to implement a patient-level split ensuring the same patient's x-rays are on one split and not in both.
+Down below you can see there are repeats of patients 1000,1003,1004,1005,1010. This means that there is most likely data leakage, as there are probably images of the same patients across the training and validation splits. This could be the reason recall is high during validation but not so high for testing, as the model can just remember what the last image from the same patient looked like, and conclude it is the same class without actually inspecting the features. So, I need to implement a patient-level split ensuring the same patient's x-rays are on one split and not in both.
 
 ![xrays](images/training_data_xrays.png)
 
-Here is another image of some of the imgs attribute of the ImageFolder object total_train_ds, showing the image's file path what class it is in and contains sequences of 4 digit numbers. From inference, the first 4 digits sequence appears to be a different number assigned to each image, a patient ID number if you will. Then the path is typically followed by 0001 for images, where some are then followed by 0002 (still not quite sure what that means), and the unique number is preceded by the letters 'IM'. The main point of analysing this attribute is to inspect this unique number. If we can find two images with the same number, we can make sure that the two images are kept in the same split and not mixed into both. Now, some of the images have the same patient id, but one is marked 'IM' and the other 'NORMAL2'. Although I'm not sure what this discrepancy means, I will still put those images in the same split as that is much better than putting them into different splits.
+Here is another image showing part of the imgs attribute of the ImageFolder object total_train_ds, showing each image's file path and what class it is in, and containing sequences of 4-digit numbers. From inference, the first 4-digit sequence appears to be a different number assigned to each image, a patient ID number if you will. Then the path is typically followed by 0001 for images, where some are then followed by 0002 (still not quite sure what that means), and the unique number is preceded by the letters 'IM'. The main point of analysing this attribute is to inspect this unique number. If we can find two images with the same number, we can make sure that the two images are kept in the same split and not mixed into both. Now, some of the images have the same patient ID, but one is marked 'IM' and the other 'NORMAL2'. Although I'm not sure what this discrepancy means, I will still put those images in the same split as that is much better than putting them into different splits.
 
 
 ![filenames](images/Screenshot_2026-11-15_191422.png)
 
-Now to check if patient leakage is inflating scores, I will implement a patient split instead of a random split. This will be done by taking those unique patient id's from the filenames and using the GroupShuffleSplit function from scikit-learn to organise them into training and validation splits in terms of their indices.  BY doing so, we can now get the corresponding index to the id from the patient_ids variable. Now we have the image and its path from the dataset and its index, to then create different subsets for training and validation and use it for training. 
+Now to check if patient leakage is inflating scores, I will implement a patient split instead of a random split. This will be done by taking those unique patient IDs from the filenames and using the GroupShuffleSplit function from scikit-learn to organise them into training and validation splits in terms of their indices. By doing so, we can now get the corresponding index to the ID from the patient_ids variable. Now we have the image and its path from the dataset and its index, to then create different subsets for training and validation and use it for training. 
 
-This time, I expect the normal recall for validation to decrease, as it would mean the model isnt taking shortcuts to classify images.
+This time, I expect the normal recall for validation to decrease, as it would mean the model isn't taking shortcuts to classify images.
 
-After running, validation normal recall is still 0.96-0.98, meaning that the patient leakage across splits didnt actually affect scores.
+After running, validation normal recall is still 0.96-0.98, meaning that the patient leakage across splits didn't actually affect scores.
 
 Therefore, I can confidently conclude that there are differences between the training and test images.
+
+# Grad-CAM
+
+For correctly predicted normals, the model looks outside the lungs in the bottom corners, neck and top left corner for 3 of 5 images. But if a doctor looked at the x-rays they would not look in the corners or the neck of the patient, suggesting that the model is using shortcut learning. For pneumonia predicted correctly or incorrectly, it looks inside the lungs, where its looking in the patient's right lung mostly in the image for correctly predicted pneumonias. The model for misclassified normals looks in the upper region of the lungs around the heart. However, as there are only 5 images per group, there isn't enough images to ensure the pattern is consistent throughout all images.
 
 
 # Limitations
 
-Final results are from a single run and will slightly change after running again due to GPU non determinism, even after setting random seed.
+Final results are from a single run and will slightly change after running again due to GPU non-determinism, even after setting a random seed.
 
-#Next Steps
-Add GRAD-CAM then cross-dataset generalisation
+# Next Steps
+Add cross-dataset generalisation
 
-How to run -> Open pneumoniaV2.ipynb as a kaggle notebook, uploading from github, then attach corresponding dataset and run all cells.
+How to run -> Open pneumoniaV2.ipynb as a Kaggle notebook, uploading from GitHub, then attach the corresponding dataset and run all cells.
 
 
