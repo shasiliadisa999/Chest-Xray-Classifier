@@ -119,10 +119,13 @@ Therefore, I can conclude that there are differences between the training and te
 
 For correctly predicted normals, the model looks outside the lungs in the bottom corners, neck and top left corner for 3 of 5 images. But if a doctor looked at the x-rays they would not look in the corners or the neck of the patient, suggesting that the model is using shortcut learning. For pneumonia predicted correctly or incorrectly, it looks inside the lungs, where it's looking mostly in the patient's right lung in the image for correctly predicted pneumonias. The model for misclassified normals looks in the upper region of the lungs around the heart. However, as there are only 5 images per group, there aren't enough images to ensure the pattern is consistent throughout all images.
 
+Normal heatmap predicted Normal
 ![Normal heatmap predicted Normal](images/gradcam_184_Normal_pred_Normal.png)
 
+Normal heatmap predicted Pnuemonia
 ![Normal heatmap predicted Pnuemonia](images/gradcam_219_Normal_pred_Pneumonia.png)
 
+Pneumonia heatmap predicted Pnuemonia
 ![Pneumonia heatmap predicted Pnuemonia](images/gradcam_409_Pneumonia_pred_Pneumonia.png)
 
 
